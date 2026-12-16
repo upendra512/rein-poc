@@ -13,19 +13,32 @@ export function createSignalingServer(app, sseClients) {
 
   app.post("/api/signal", (req, res) => {
     const { type, sdp, candidate, from } = req.body
+    const sender = from || "phone"
+    if (!['phone', 'desktop'].includes(sender)) {
+      return res.status(400).json({ error: "Invalid signaling role" })
+    }
+    if (!['offer', 'answer', 'candidate'].includes(type)) {
+      return res.status(400).json({ error: "Unknown signal type" })
+    }
+    if ((type === 'offer' || type === 'answer') && (typeof sdp !== 'string' || !sdp.trim())) {
+      return res.status(400).json({ error: "SDP is required" })
+    }
+    if (type === 'candidate' && (!candidate || typeof candidate !== 'object')) {
+      return res.status(400).json({ error: "ICE candidate is required" })
+    }
 
     // ── OFFER ──────────────────────────────────────────────────
     if (type === "offer") {
-      const target = from === "desktop" ? "phone" : "desktop"
-      console.log(`[Signal] SDP offer from ${from || "phone"} → forwarding to ${target}`)
+      const target = sender === "desktop" ? "phone" : "desktop"
+      console.log(`[Signal] SDP offer from ${sender} → forwarding to ${target}`)
 
       // Forward to the other side via SSE
       const targetClient = sseClients.get(target)
       if (targetClient) {
-        targetClient.write(`data: ${JSON.stringify({ type: "offer", sdp, from: from || "phone" })}\n\n`)
+        targetClient.write(`data: ${JSON.stringify({ type: "offer", sdp, from: sender })}\n\n`)
       }
 
-      if (from === "desktop") {
+      if (sender === "desktop") {
         // Desktop sent offer for renegotiation — wait for phone's answer via SSE
         // Desktop will receive the answer through its own SSE stream
         res.json({ ok: true })
@@ -79,7 +92,6 @@ export function createSignalingServer(app, sseClients) {
 
     // ── ICE CANDIDATE ──────────────────────────────────────────
     if (type === "candidate") {
-      const sender = from || "phone"
       const target = sender === "desktop" ? "phone" : "desktop"
       console.log(`[Signal] ICE from ${sender} → ${target}`)
 
@@ -94,7 +106,6 @@ export function createSignalingServer(app, sseClients) {
       return
     }
 
-    res.status(400).json({ error: "Unknown signal type" })
   })
 
   // SSE endpoint

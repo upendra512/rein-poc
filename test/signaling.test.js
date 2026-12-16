@@ -46,3 +46,20 @@ test("signaling servers keep candidate buffers isolated", () => {
   )
   assert.equal(response.writes.length, 0)
 })
+
+test("invalid signaling payloads are rejected", () => {
+  const app = createApp()
+  createSignalingServer(app, new Map())
+  const signal = app.handler("POST", "/api/signal")
+
+  for (const body of [
+    { type: "bogus", from: "phone" },
+    { type: "offer", from: "attacker", sdp: "v=0" },
+    { type: "offer", from: "phone", sdp: "" },
+    { type: "candidate", from: "phone", candidate: null },
+  ]) {
+    const response = createResponse()
+    signal(createRequest(body), response)
+    assert.equal(response.statusCode, 400)
+  }
+})
