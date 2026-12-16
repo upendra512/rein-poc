@@ -63,3 +63,26 @@ test("invalid signaling payloads are rejected", () => {
     assert.equal(response.statusCode, 400)
   }
 })
+
+test("candidate buffering is capped", () => {
+  const app = createApp()
+  createSignalingServer(app, new Map())
+  const signal = app.handler("POST", "/api/signal")
+  const originalLog = console.log
+  console.log = () => {}
+  try {
+    for (let index = 0; index < 300; index += 1) {
+      signal(
+        createRequest({ type: "candidate", from: "phone", candidate: { candidate: String(index) } }),
+        createResponse(),
+      )
+    }
+  } finally {
+    console.log = originalLog
+  }
+
+  const response = createResponse()
+  app.handler("GET", "/api/signal/ice")(createRequest({}, { role: "desktop" }), response)
+  assert.equal(response.writes.length, 256)
+  assert.match(response.writes[0], /"44"/)
+})

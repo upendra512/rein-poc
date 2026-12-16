@@ -6,6 +6,8 @@
  * - GET  /api/signal/ice  → SSE stream for ICE candidates
  */
 
+const MAX_BUFFERED_ICE_CANDIDATES = 256
+
 export function createSignalingServer(app, sseClients) {
   let pendingOffer = null
   let pendingAnswer = null
@@ -102,6 +104,12 @@ export function createSignalingServer(app, sseClients) {
 
       iceCandidates[sender] = iceCandidates[sender] || []
       iceCandidates[sender].push(candidate)
+      if (iceCandidates[sender].length > MAX_BUFFERED_ICE_CANDIDATES) {
+        iceCandidates[sender].splice(
+          0,
+          iceCandidates[sender].length - MAX_BUFFERED_ICE_CANDIDATES,
+        )
+      }
       res.json({ ok: true })
       return
     }
