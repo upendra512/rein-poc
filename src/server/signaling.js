@@ -6,11 +6,10 @@
  * - GET  /api/signal/ice  → SSE stream for ICE candidates
  */
 
-let pendingOffer = null
-let pendingAnswer = null
-const iceCandidates = { desktop: [], phone: [] }
-
 export function createSignalingServer(app, sseClients) {
+  let pendingOffer = null
+  let pendingAnswer = null
+  const iceCandidates = { desktop: [], phone: [] }
 
   app.post("/api/signal", (req, res) => {
     const { type, sdp, candidate, from } = req.body
