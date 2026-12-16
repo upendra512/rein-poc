@@ -119,6 +119,9 @@ export function createSignalingServer(app, sseClients) {
   // SSE endpoint
   app.get("/api/signal/ice", (req, res) => {
     const role = req.query.role
+    if (!['phone', 'desktop'].includes(role)) {
+      return res.status(400).json({ error: "Invalid SSE role" })
+    }
 
     res.setHeader("Content-Type", "text/event-stream")
     res.setHeader("Cache-Control", "no-cache")
@@ -141,7 +144,9 @@ export function createSignalingServer(app, sseClients) {
 
     req.on("close", () => {
       console.log(`[Signal] SSE disconnected: ${role}`)
-      sseClients.delete(role)
+      if (sseClients.get(role) === res) {
+        sseClients.delete(role)
+      }
     })
   })
 }

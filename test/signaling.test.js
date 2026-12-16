@@ -25,7 +25,13 @@ function createResponse() {
 }
 
 function createRequest(body = {}, query = {}) {
-  return { body, query, on() {} }
+  const events = new Map()
+  return {
+    body,
+    query,
+    on(event, handler) { events.set(event, handler) },
+    emit(event) { events.get(event)?.() },
+  }
 }
 
 test("signaling servers keep candidate buffers isolated", () => {
@@ -85,4 +91,28 @@ test("candidate buffering is capped", () => {
   app.handler("GET", "/api/signal/ice")(createRequest({}, { role: "desktop" }), response)
   assert.equal(response.writes.length, 256)
   assert.match(response.writes[0], /"44"/)
+})
+
+test("an older SSE disconnect cannot remove a replacement client", () => {
+  const app = createApp()
+  const clients = new Map()
+  createSignalingServer(app, clients)
+  const connect = app.handler("GET", "/api/signal/ice")
+  const firstRequest = createRequest({}, { role: "phone" })
+  const firstResponse = createResponse()
+  const secondResponse = createResponse()
+
+  connect(firstRequest, firstResponse)
+  connect(createRequest({}, { role: "phone" }), secondResponse)
+  firstRequest.emit("close")
+
+  assert.equal(clients.get("phone"), secondResponse)
+})
+
+test("SSE rejects unknown roles", () => {
+  const app = createApp()
+  createSignalingServer(app, new Map())
+  const response = createResponse()
+  app.handler("GET", "/api/signal/ice")(createRequest({}, { role: "unknown" }), response)
+  assert.equal(response.statusCode, 400)
 })
